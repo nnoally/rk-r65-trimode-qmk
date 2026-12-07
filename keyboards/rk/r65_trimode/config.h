@@ -126,7 +126,7 @@
 
 /* RGB Matrix */
 #define WS2812_BYTE_ORDER WS2812_BYTE_ORDER_GRB
-#define RGB_MATRIX_FRAMEBUFFER_EFFECTS
+// RGB_MATRIX_FRAMEBUFFER_EFFECTS: only digital_rain / typing_heatmap need it, both left out
 #define RGB_MATRIX_KEYPRESSES
 // #define RGB_TRIGGER_ON_KEYDOWN
 

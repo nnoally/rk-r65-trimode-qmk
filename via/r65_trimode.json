@@ -7,7 +7,124 @@
     "cols": 16
   },
   "menus": [
-    "qmk_rgb_matrix"
+    {
+      "label": "Lighting",
+      "content": [
+        {
+          "label": "Backlight",
+          "content": [
+            {
+              "label": "Brightness",
+              "type": "range",
+              "options": [
+                0,
+                255
+              ],
+              "content": [
+                "id_qmk_rgb_matrix_brightness",
+                3,
+                1
+              ]
+            },
+            {
+              "label": "Effect",
+              "type": "dropdown",
+              "content": [
+                "id_qmk_rgb_matrix_effect",
+                3,
+                2
+              ],
+              "options": [
+                [
+                  "All Off",
+                  0
+                ],
+                [
+                  "Solid Color",
+                  1
+                ],
+                [
+                  "Solid Reactive Simple",
+                  2
+                ],
+                [
+                  "Solid Reactive",
+                  3
+                ],
+                [
+                  "Solid Reactive Wide",
+                  4
+                ],
+                [
+                  "Solid Reactive Multi Wide",
+                  5
+                ],
+                [
+                  "Solid Reactive Cross",
+                  6
+                ],
+                [
+                  "Solid Reactive Multi Cross",
+                  7
+                ],
+                [
+                  "Solid Reactive Nexus",
+                  8
+                ],
+                [
+                  "Solid Reactive Multi Nexus",
+                  9
+                ],
+                [
+                  "Splash",
+                  10
+                ],
+                [
+                  "Multi Splash",
+                  11
+                ],
+                [
+                  "Solid Splash",
+                  12
+                ],
+                [
+                  "Solid Multi Splash",
+                  13
+                ],
+                [
+                  "RGB Record Playback",
+                  14
+                ]
+              ]
+            },
+            {
+              "showIf": "{id_qmk_rgb_matrix_effect} != 0",
+              "label": "Effect Speed",
+              "type": "range",
+              "options": [
+                0,
+                255
+              ],
+              "content": [
+                "id_qmk_rgb_matrix_effect_speed",
+                3,
+                3
+              ]
+            },
+            {
+              "showIf": "{id_qmk_rgb_matrix_effect} != 0",
+              "label": "Color",
+              "type": "color",
+              "content": [
+                "id_qmk_rgb_matrix_color",
+                3,
+                4
+              ]
+            }
+          ]
+        }
+      ]
+    }
   ],
   "keycodes": [
     "qmk_lighting"
@@ -127,6 +244,11 @@
       "name": "Polling rate",
       "title": "Polling rate (EX_RATE)",
       "shortName": "EX_RATE"
+    },
+    {
+      "name": "Game mode (Fn+G)",
+      "title": "Game mode: SOCD on ZQSD/WASD, faster scan, red backlight (HS_GAME)",
+      "shortName": "Game"
     }
   ],
   "layouts": {

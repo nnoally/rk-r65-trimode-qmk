@@ -74,11 +74,13 @@ static uint32_t ee_clr_timer  = 0;
 bool test_white_light_flag    = false;
 bool hs_rgb_blink_flag        = false;
 bool lower_sleep = false;
+/* Game mode (Fn+G, HS_GAME): see process_record_kb. Not saved: the keyboard always starts with it
+ * off, as SOCD is banned in some games (CS2). */
+static bool hs_game_mode = false;
 bool no_record_fg;
 bool hs_frequency_test        = false;
 bool im_test_rate_flag        = false;
 static bool linker_ok         = false;
-uint16_t hs_deb               = DEBOUNCE;
 
 HSV start_hsv;
 HSV once_hsv;
@@ -348,6 +350,11 @@ void keyboard_post_init_kb(void) {
     // keymap_config.no_gui = 0;
     eeconfig_confinfo_init();
 
+    // An effect saved by a build that compiled more animations may no longer exist: nothing would render.
+    if (rgb_matrix_get_mode() >= RGB_MATRIX_EFFECT_MAX) {
+        rgb_matrix_mode(RGB_MATRIX_DEFAULT_MODE);
+    }
+
 #ifdef LED_POWER_EN_PIN
     gpio_set_pin_output(LED_POWER_EN_PIN);
     gpio_write_pin_high(LED_POWER_EN_PIN);
@@ -444,12 +451,6 @@ void keyboard_post_init_kb(void) {
     keyboard_post_init_user();
     rgbrec_init(confinfo.record_channel);
 
-    if(!confinfo.DEB_flag) {
-        hs_deb = DEBOUNCE; 
-    } else {
-        hs_deb = 1; 
-    }
-
 }
 
 #ifdef WIRELESS_ENABLE
@@ -503,7 +504,8 @@ bool lpwr_is_allow_timeout_hook(void) {
     //     return false;
     // }
 
-    return true;
+    // game mode: no deep sleep on idle (long stretches on the mouse alone), but still on a flat battery
+    return !hs_game_mode || lower_sleep;
 }
 
 void wireless_post_task(void) {
@@ -711,6 +713,54 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 
 static void hs_idle_restore(void);
 
+/* Game mode: SOCD on the movement keys, faster matrix scan, Win key and Caps Lock blocked, NKRO
+ * forced, no idle stage or deep sleep on battery, game keys lit red and the others dim white. */
+static bool    hs_game_saved_nkro;
+static uint8_t hs_socd_held; // SOCD keys held, bit per key: 0 A, 1 D, 2 W, 3 S
+
+static void hs_game_mode_set(bool on) {
+    if (on == hs_game_mode) return;
+    if (on) hs_game_saved_nkro = keymap_config.nkro;
+    bool nkro = on ? true : hs_game_saved_nkro;
+    if (nkro != keymap_config.nkro) {
+        clear_keyboard(); // as NK_TOGG does: the report format changes
+        keymap_config.nkro = nkro; // RAM only, the saved setting is untouched
+    }
+    hs_socd_held = 0;
+    hs_game_mode = on;
+}
+
+/* Matrix scan: QMK waits MATRIX_IO_DELAY (30 us) after each of the 16 columns. 10 us in game mode. */
+#ifndef MATRIX_IO_DELAY
+#    define MATRIX_IO_DELAY 30
+#endif
+#define HS_GAME_MATRIX_IO_DELAY 10
+void matrix_output_unselect_delay(uint8_t line, bool key_pressed) {
+    wait_us(hs_game_mode ? HS_GAME_MATRIX_IO_DELAY : MATRIX_IO_DELAY);
+}
+
+/* SOCD, last input wins: with both keys of a pair held, only the last one pressed counts; releasing
+ * it gives the other back. Pairs by position: Q/D and Z/S on AZERTY (A/D and W/S on QWERTY). */
+static bool hs_socd_process(uint16_t keycode, keyrecord_t *record) {
+    static const uint16_t keys[4] = {KC_A, KC_D, KC_W, KC_S};
+    uint8_t               bit;
+    for (bit = 0; bit < 4 && keys[bit] != keycode; bit++) {}
+    if (bit == 4) return true;
+
+    uint8_t  opp   = bit ^ 1;
+    uint16_t other = keys[opp];
+    if (record->event.pressed) {
+        hs_socd_held |= 1 << bit;
+        if (hs_socd_held & (1 << opp)) unregister_code(other);
+        register_code(keycode);
+    } else {
+        hs_socd_held &= ~(1 << bit);
+        unregister_code(keycode);
+        if (hs_socd_held & (1 << opp)) register_code(other);
+    }
+    return false;
+}
+
 bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
 
     hs_idle_restore(); // before any keycode can read or save the RGB config
@@ -737,18 +787,19 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
         }
     }
 
+    if (hs_game_mode) {
+        // Win key (not on the Mac layout, where it is Cmd) and Caps Lock: presses dropped, releases kept
+        if (record->event.pressed && (keycode == KC_CAPS || ((keycode == KC_LGUI || keycode == KC_RGUI) && !keymap_is_mac_system()))) {
+            return false;
+        }
+        if (!hs_socd_process(keycode, record)) return false;
+    }
+
     switch (keycode) {
-        case DEB_TOG: {
-            if (record->event.pressed) {
-                confinfo.DEB_flag = !confinfo.DEB_flag;
-                if(confinfo.DEB_flag) {
-                    hs_deb = 1;
-                } else {
-                    hs_deb = DEBOUNCE; 
-                }
-                eeconfig_confinfo_update();
-            }
-        } break;
+        case HS_GAME: {
+            if (record->event.pressed) hs_game_mode_set(!hs_game_mode);
+            return false;
+        }
         case NK_TOGG: {
             if (record->event.pressed) {
                 rgb_matrix_blink_set_color(RGB_MATRIX_BLINK_INDEX_ALL, WIITE_B, 0x00, 0x00);
@@ -1340,7 +1391,7 @@ static void hs_idle_task(void) {
     bool on_battery = wireless_get_current_devs() != DEVS_USB && !charging_state;
     uint32_t idle   = last_input_activity_elapsed();
 
-    if (!on_battery || idle < HS_IDLE_DIM_TIMEOUT || HS_IDLE_DIM_TIMEOUT == 0) {
+    if (!on_battery || hs_game_mode || idle < HS_IDLE_DIM_TIMEOUT || HS_IDLE_DIM_TIMEOUT == 0) {
         hs_idle_restore();
         return;
     }
@@ -1356,6 +1407,10 @@ static void hs_idle_task(void) {
     }
 }
 
+#ifndef HS_DEVCTRL_REFRESH
+#    define HS_DEVCTRL_REFRESH (10 * 1000) // ms
+#endif
+
 void housekeeping_task_user(void) { // loop
     uint8_t hs_now_mode;
     static uint32_t hs_current_time;
@@ -1368,9 +1423,6 @@ void housekeeping_task_user(void) { // loop
     hs_usb_battery_task();
 #endif
 
-    bat_full_flag = gpio_read_pin(BAT_FULL_PIN);
-
-
     if (charging_state && (bat_full_flag)) {
         hs_now_mode = MD_SND_CMD_DEVCTRL_CHARGING_DONE;
     } else if (charging_state) {
@@ -1379,8 +1431,14 @@ void housekeeping_task_user(void) { // loop
         hs_now_mode = MD_SND_CMD_DEVCTRL_CHARGING_STOP;
     }
 
-    if (!hs_current_time || timer_elapsed32(hs_current_time) > 1000) {
+    /* Each UART packet waits for the module's ack, and a key report queues behind them. Send the
+     * charge state when it changes (at most once a second, in case the charger pins flicker) and
+     * every HS_DEVCTRL_REFRESH; ask for the battery level every HS_DEVCTRL_REFRESH, not every second. */
+    static uint8_t hs_sent_mode = 0xFF;
+    uint32_t hs_since = timer_elapsed32(hs_current_time);
+    if (!hs_current_time || (hs_now_mode != hs_sent_mode && hs_since > 1000) || hs_since > HS_DEVCTRL_REFRESH) {
         hs_current_time = timer_read32();
+        hs_sent_mode    = hs_now_mode;
         md_send_devctrl(hs_now_mode);
         md_send_devctrl(MD_SND_CMD_DEVCTRL_INQVOL);
     }
@@ -1409,11 +1467,38 @@ void housekeeping_task_user(void) { // loop
     hs_rgb_blink_hook_user();
 }
 
+/* Game mode lighting: these keys red at the current brightness, every other key white at a quarter.
+ * {row, col} in the matrix; names for an AZERTY host (QWERTY in brackets). */
+#define HS_GAME_DIM_DIVISOR 4
+static const uint8_t hs_game_keys[][2] = {
+    {0, 0},                                 // Esc
+    {0, 1}, {0, 2}, {0, 3}, {0, 4}, {0, 5}, // 1..5
+    {1, 0}, {1, 1}, {1, 2}, {1, 3}, {1, 4}, // Tab A Z E R (Tab Q W E R)
+    {2, 1}, {2, 2}, {2, 3}, {2, 4},         // Q S D F (A S D F)
+    {3, 0}, {3, 2}, {3, 3}, {3, 4},         // LShift W X C (LShift Z X C)
+    {4, 0}, {4, 2}, {4, 5},                 // LCtrl LAlt Space
+};
+
 bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
 
     if (ee_clr_timer && timer_elapsed32(ee_clr_timer) > 3000) {
         hs_reset_settings();
         ee_clr_timer = 0;
+    }
+
+    if (hs_game_mode && rgb_matrix_is_enabled()) { // game mode: game keys red, the others dim white
+        uint8_t val   = rgb_matrix_get_val();
+        RGB     red   = hsv_to_rgb((HSV){0, 255, val});
+        RGB     white = hsv_to_rgb((HSV){0, 0, val / HS_GAME_DIM_DIVISOR});
+        for (uint8_t i = led_min; i < led_max; i++) {
+            rgb_matrix_set_color(i, white.r, white.g, white.b);
+        }
+        for (uint8_t k = 0; k < ARRAY_SIZE(hs_game_keys); k++) {
+            uint8_t i = g_led_config.matrix_co[hs_game_keys[k][0]][hs_game_keys[k][1]];
+            if (i != NO_LED) RGB_MATRIX_INDICATOR_SET_COLOR(i, red.r, red.g, red.b);
+        }
+        uint8_t caps = g_led_config.matrix_co[2][0]; // blocked: dark (lit white below if Caps Lock is on)
+        if (caps != NO_LED) RGB_MATRIX_INDICATOR_SET_COLOR(caps, 0, 0, 0);
     }
 
     if (test_white_light_flag) {
@@ -1431,20 +1516,6 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
     
     rgb_matrix_blink_task(led_min, led_max);
 
-    if (IS_LAYER_ON(_FL) || IS_LAYER_ON(_MFL)) { // Fn held: only keys with an Fn function stay lit
-        uint8_t fl   = IS_LAYER_ON(_MFL) ? _MFL : _FL;
-        uint8_t base = get_highest_layer(default_layer_state);
-        for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
-            for (uint8_t col = 0; col < MATRIX_COLS; col++) {
-                uint8_t i = g_led_config.matrix_co[row][col];
-                if (i == NO_LED) continue;
-                uint16_t kc = keymap_key_to_keycode(fl, (keypos_t){.row = row, .col = col});
-                bool     fn = IS_QK_MOMENTARY(keymap_key_to_keycode(base, (keypos_t){.row = row, .col = col}));
-                if ((kc == KC_TRNS || kc == KC_NO) && !fn) RGB_MATRIX_INDICATOR_SET_COLOR(i, 0, 0, 0);
-            }
-        }
-    }
-
     bool caps = host_keyboard_led_state().caps_lock;
 #ifdef CAPS_WORD_ENABLE
     caps = caps || is_caps_word_on();
@@ -1457,7 +1528,7 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
         }
     }
 
-    if (keymap_config.no_gui && !keymap_is_mac_system()) { // Win lock (Fn+Win): Win key dark while locked
+    if ((keymap_config.no_gui || hs_game_mode) && !keymap_is_mac_system()) { // Win lock (Fn+Win): Win key dark while locked
         uint8_t i = g_led_config.matrix_co[4][1];
         if (i != NO_LED) RGB_MATRIX_INDICATOR_SET_COLOR(i, 0, 0, 0);
     }

@@ -68,12 +68,18 @@ void wireless_send_keyboard(report_keyboard_t *report) {
 void wireless_send_nkro(report_nkro_t *report) {
     static report_keyboard_t temp_report_keyboard = {0};
     uint8_t wls_report_nkro[MD_SND_CMD_NKRO_LEN]  = {0};
+    // Overflow bitmap last given to the module; invalid at boot and whenever the link drops,
+    // so the next bitmap always goes out, then only when it changes.
+    static uint8_t last_report_nkro[MD_SND_CMD_NKRO_LEN];
+    static bool    last_report_nkro_valid = false;
 
     if(MD_STATE_PAIRING == *md_getp_state()){
+        last_report_nkro_valid = false;
         return;
     }
 
     if (*md_getp_state() != MD_STATE_CONNECTED) {
+        last_report_nkro_valid = false;
         wireless_devs_change(wls_devs, wls_devs, false);
         return;
     }
@@ -146,7 +152,12 @@ void wireless_send_nkro(report_nkro_t *report) {
     // wireless_driver.send_keyboard(&temp_report_keyboard);
     while(smsg_is_busy()) wireless_task();
     host_keyboard_send(&temp_report_keyboard);
-    md_send_nkro(wls_report_nkro);
+    // Up to 6 keys the overflow bitmap stays empty: skip the second UART packet unless it changed.
+    if (!last_report_nkro_valid || memcmp(last_report_nkro, wls_report_nkro, sizeof(wls_report_nkro)) != 0) {
+        md_send_nkro(wls_report_nkro);
+        memcpy(last_report_nkro, wls_report_nkro, sizeof(wls_report_nkro));
+        last_report_nkro_valid = true;
+    }
 }
 
 void wireless_send_mouse(report_mouse_t *report) {

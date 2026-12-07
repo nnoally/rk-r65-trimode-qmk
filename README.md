@@ -96,21 +96,33 @@ Flashing works over the USB cable only, not through the dongle.
 | Fn+Enter | show battery on keys 1..0 |
 | Fn+# / Fn+K / Fn+arrows | RGB effect / colour / brightness (up, down) and speed (left, right) |
 | Fn+B | toggle NKRO |
+| Fn+G | game mode on/off (see below) |
 | Fn+Left Win | Win key lock (Win key goes dark, middle indicator LED on) |
 | Fn+Space (hold) | factory reset (EEPROM) |
-| Shift, Shift (double tap) | Caps Word: next word in capitals (Caps Lock key lit white) |
 | Knob | volume |
 | Ctrl / Shift / Meta / Fn + knob | screen brightness / horizontal scroll / KDE virtual desktop / backlight |
 | Knob press | 1 click mute, 2 next track, 3 previous track, hold play/pause |
 
 Key names are for the US legends; on an AZERTY host, Fn+# is the `*` key left of Enter and Fn+K
-the `;` key. Holding Fn leaves only the keys that have an Fn function lit. Caps Lock (and Caps
-Word) light the Caps Lock key white.
+the `;` key. Caps Lock lights the Caps Lock key white.
+
+**Game mode** (Fn+G, off at every start-up):
+- SOCD "last input wins" on the movement keys Q/D and Z/S (A/D and W/S on QWERTY): with both keys
+  of a pair held, only the last one pressed counts, and releasing it gives the other back. SOCD is
+  banned in some games (Counter-Strike 2);
+- faster matrix scan (10 µs settle time per column instead of 30 µs);
+- Win key and Caps Lock blocked;
+- NKRO forced on (the Fn+B setting comes back on leaving);
+- on battery, no dimming, no LED cut-off and no deep sleep while idle (still asleep on a flat battery);
+- lighting: Esc, 1–5, Tab, A Z E R, Q S D F, left Shift, W X C, left Ctrl, left Alt and Space in
+  red at the current brightness, every other key white at a quarter of it, Win and Caps Lock dark.
 
 The keymap is the stock one, recovered from the stock firmware, with these changes: the Mac layout
 switch (Fn+S) is removed (a saved Mac default layer is reset to Windows at boot) and the knob
-press is a tap dance. Caps Word is tuned for a French AZERTY host layout (`caps_word_press_user`
-in `keymap.c`). Keymaps can be edited with VIA, also through the dongle. VIA keeps its stored
+press is a tap dance. Caps Word is off (`CAPS_WORD_ENABLE = no` in the keymap's `rules.mk`):
+in games a double tap on Shift turned it on and letters went out shifted. Set it to `yes` to get
+it back (double tap Shift), tuned for a French AZERTY host layout (`caps_word_press_user` in
+`keymap.c`). Keymaps can be edited with VIA, also through the dongle. VIA keeps its stored
 keymap across flashes made the same day (its EEPROM magic is the build date), so a new default
 keymap only shows up after a factory reset or a flash built on another day.
 

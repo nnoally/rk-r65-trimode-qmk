@@ -32,6 +32,7 @@ tap_dance_action_t tap_dance_actions[] = {
     [TD_KNOB] = ACTION_TAP_DANCE_FN_ADVANCED(NULL, knob_finished, NULL),
 };
 
+#ifdef CAPS_WORD_ENABLE
 // Caps Word for a French AZERTY host layout (QMK's default assumes US QWERTY).
 // Letters are shifted: KC_A..KC_Z except KC_M (',' on AZERTY), plus KC_SCLN ('m').
 // Kept unshifted: the digit row (é è _ ç à … would turn into digits), backspace, delete.
@@ -50,6 +51,7 @@ bool caps_word_press_user(uint16_t keycode) {
             return false;
     }
 }
+#endif
 
 // Knob on the base layer, by held modifier:
 //   none: volume (encoder map) | Ctrl: screen brightness | Shift: horizontal scroll
@@ -96,7 +98,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [_FL] = LAYOUT( /* win fn */
         KC_GRV,    KC_F1,     KC_F2,     KC_F3,     KC_F4,     KC_F5,     KC_F6,     KC_F7,     KC_F8,     KC_F9,     KC_F10,    KC_F11,    KC_F12,    _______,   _______,   
         _______,   KC_BT1,    KC_BT2,    KC_BT3,    _______,   _______,   _______,   _______,   _______,   MO(_DEFA), KC_2G4,    KC_HOME,   KC_SCRL,   HS_BATQ,   KC_INS,    
-        _______,   XXXXXXX,   XXXXXXX,    _______,   _______,   _______,   _______,   _______,   _______,   MO(_DEFA), _______,   KC_PSCR,   RM_NEXT,   KC_PAUS,   
+        _______,   XXXXXXX,   XXXXXXX,    _______,   _______,   HS_GAME,   _______,   _______,   _______,   MO(_DEFA), _______,   KC_PSCR,   RM_NEXT,   KC_PAUS,   
         _______,   _______,   _______,   _______,   _______,   _______,   NK_TOGG,   _______,   _______,   RM_HUEU,   _______,   _______,   MO(_DEFA), RM_VALU,   KC_END,    
         _______,   GU_TOGG,   _______,   EE_CLR,    _______,   _______,   RM_SPDD,   RM_VALD,   RM_SPDU
     ),
@@ -110,7 +112,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [_MFL] = LAYOUT( /* mac fn */
         KC_GRV,    KC_F1,     KC_F2,     KC_F3,     KC_F4,     KC_F5,     KC_F6,     KC_F7,     KC_F8,     KC_F9,     KC_F10,    KC_F11,    KC_F12,    _______,   _______,   
         _______,   KC_BT1,    KC_BT2,    KC_BT3,    _______,   _______,   _______,   _______,   _______,   MO(_DEFA), KC_2G4,    KC_HOME,   KC_SCRL,   HS_BATQ,   KC_INS,    
-        _______,   TO(_BL),   XXXXXXX,   _______,   _______,   _______,   _______,   _______,   _______,   MO(_DEFA), _______,   KC_PSCR,   RM_NEXT,   KC_PAUS,   
+        _______,   TO(_BL),   XXXXXXX,   _______,   _______,   HS_GAME,   _______,   _______,   _______,   MO(_DEFA), _______,   KC_PSCR,   RM_NEXT,   KC_PAUS,   
         _______,   _______,   _______,   _______,   _______,   _______,   NK_TOGG,   _______,   _______,   RM_HUEU,   _______,   _______,   MO(_DEFA), RM_VALU,   KC_END,    
         _______,   _______,   _______,   EE_CLR,    _______,   _______,   RM_SPDD,   RM_VALD,   RM_SPDU
     ),
