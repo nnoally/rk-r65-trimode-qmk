@@ -4,6 +4,14 @@ Open firmware for the **Royal Kludge R65 tri-mode** (USB + 2.4 GHz dongle + Blue
 built on **upstream QMK** with the GPL wireless driver used by Westberry / Hangsheng boards.
 USB, 2.4 GHz and Bluetooth (BLE) all work, and VIA works over USB and through the dongle.
 
+> [!IMPORTANT]
+> **Tested only on an ISO R65 tri-mode** (the UK/French ISO unit, stock firmware
+> `rk839uk_3m_via_v14`). The matrix positions, the `LAYOUT` macro, the default keymap and
+> the LED map were all recovered from that ISO firmware: the extra key next to Left Shift
+> (`KC_NUBS`), the ISO Enter at matrix (2,13) and `#` (`KC_NUHS` position) at (2,12).
+> On an **ANSI** R65 tri-mode, the PCB is probably the same but the layout, keymap and
+> LED map need to be adapted, and that hasn't been tested.
+
 The stock firmware is QMK too, but RK only publishes sources for the wired R65.
 The wireless R65 links a closed `bts lib` for the radio module, and RK has not published
 its source (see [qmk/qmk_firmware#24085](https://github.com/qmk/qmk_firmware/issues/24085)).
@@ -14,7 +22,7 @@ dongle keep their own (closed) firmware, and you never need to flash those.
 
 | | |
 |---|---|
-| Keyboard | Royal Kludge R65 tri-mode, ISO, RGB (internal name `rk839`, stock fw `rk839uk_3m_via_v14`) |
+| Keyboard | Royal Kludge R65 tri-mode, **ISO layout (tested)**, RGB (internal name `rk839`, stock fw `rk839uk_3m_via_v14`) |
 | USB ID (normal mode) | `342d:e47f` "Hangsheng R65" |
 | USB ID (bootloader) | `342d:dfa0` "Westberry Tech. WB Device in DFU Mode" |
 | MCU | Westberry WB32FQ95, `wb32-dfu` bootloader |
@@ -138,7 +146,7 @@ Added on top: VIA bootloader jump (`0x0B`) and the VIA battery value.
 
 ## Known limitations / TODO
 
-- Only tested on one ISO unit.
+- Only tested on one **ISO** unit. ANSI is untested: it needs its own `LAYOUT`, keymap and LED map.
 - The indicator LED roles of C5 / A8 / B0 are inferred from the stock init code.
 - The RGB "record" feature (per-key colours, from the R75 Pro code) is kept but barely tested.
 - The new dongle name is sent when you pair the dongle again (Fn+P held).
