@@ -52,9 +52,13 @@ void usb_transport_enable(bool enable) {
             /* This flag is not set to 1 with probability after usb restart */
             last_suspend_state = true;
 #if !defined(KEEP_USB_CONNECTION_IN_WIRELESS_MODE)
-            /* Restart the USB stack before powering the D+ pull-up: connecting first
-             * let the host start enumerating mid-restart, and its first attempt timed
-             * out (error -110), adding ~5 s before the keyboard showed up. */
+            /* Drop the D+ pull-up while the USB stack restarts, so the host always sees
+             * a real disconnect and enumerates again from scratch. Otherwise, at boot in
+             * USB mode, the stack could restart under an already-enumerated device and
+             * the keyboard stayed dead until replugged. Power the pull-up only once the
+             * stack is up: connecting first made the host's first enumeration time out
+             * (error -110), adding ~5 s when switching from wireless to USB. */
+            usb_power_disconnect();
             restart_usb_driver(&USBD1);
             usb_power_connect();
 #endif
