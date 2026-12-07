@@ -339,6 +339,7 @@ void keyboard_pre_init_user(void) {
 }
 
 void set_pin_status(uint32_t pin, uint8_t status) {   
+    if (pin == NO_PIN) return;
     if (status) {
         gpio_write_pin_high(pin);
     } else {
@@ -415,9 +416,9 @@ void keyboard_post_init_kb(void) {
     gpio_write_pin_high(LED_WIN_PIN);
 #endif
 
-#ifdef LED_CHARING_PIN
-    gpio_set_pin_output(LED_CHARING_PIN);
-    gpio_write_pin_high(LED_CHARING_PIN);
+#ifdef HS_ENCODER_COMMON_PIN
+    gpio_set_pin_output(HS_ENCODER_COMMON_PIN);
+    gpio_write_pin_low(HS_ENCODER_COMMON_PIN);
 #endif
 
 #ifdef WIRELESS_ENABLE

@@ -79,12 +79,15 @@
 #define LED_PIN_ON_STATE 0
 #define LED_CAPS_PIN C5   // R65 tri-mode: C4 is a matrix column; stock fw inits C5/A8/B0 high (off)
 #define LED_WIN_PIN A8   // stock fw: output, init high
-#define LED_CHARING_PIN B8
+// R65: B8 is the knob's common return, not a charging LED as on the R75Pro. Driving it
+// high (LED "off") on battery left the knob dead over 2.4G/BT; keep it low.
+#define HS_ENCODER_COMMON_PIN B8
+#define LED_CHARING_PIN NO_PIN
 
 /*  ENCODER */
 #define HS_ENCODERS_PAD_A B6
 #define HS_ENCODERS_PAD_B B7
-#define ENCODER_MAP_KEY_DELAY 1
+#define ENCODER_MAP_KEY_DELAY 10
 #define LP_PAL_EVENT_MODE PAL_EVENT_MODE_FALLING_EDGE
 #define ENCODER_DEFAULT_POS 0x3  
 #define ENCODER_RESOLUTION  4
