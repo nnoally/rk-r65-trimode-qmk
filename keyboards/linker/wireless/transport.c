@@ -52,8 +52,11 @@ void usb_transport_enable(bool enable) {
             /* This flag is not set to 1 with probability after usb restart */
             last_suspend_state = true;
 #if !defined(KEEP_USB_CONNECTION_IN_WIRELESS_MODE)
-            usb_power_connect();
+            /* Restart the USB stack before powering the D+ pull-up: connecting first
+             * let the host start enumerating mid-restart, and its first attempt timed
+             * out (error -110), adding ~5 s before the keyboard showed up. */
             restart_usb_driver(&USBD1);
+            usb_power_connect();
 #endif
             host_set_driver(&chibios_driver);
         }
