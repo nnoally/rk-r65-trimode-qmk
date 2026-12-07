@@ -158,13 +158,16 @@ Hangsheng published. These values were recovered from the stock firmware by disa
 - WS2812 on B15 (SPI), 67 LEDs (layout and coordinates copied from stock), external SPI flash
   (CS C12) for wear leveling, knob on B6/B7;
 - power and status pins: LED power A5, cable detect A7, charge full A15, LED boost D2,
-  USB enable B1, charge LED B8, indicator LEDs C5 / A8 / B0.
+  USB enable B1, knob common B8 (kept low), indicator LEDs Caps C5 / Win lock A8 / charging B0
+  (the three small LEDs at the bottom).
 
 The R65 differs from the R75 Pro where it matters:
 - the mode switch pins are swapped (C15 = BT, C14 = 2.4G);
 - the knob direction is flipped;
 - the indicator LED indexes are different;
-- C4 is a matrix column, not the Caps LED.
+- C4 is a matrix column, not the Caps LED;
+- B8 is the knob's common return, not a charging LED: driven high on battery (as on the R75 Pro)
+  it left the knob dead over 2.4G/BT. The charging LED is B0.
 
 Changes to the vendor code for current QMK (0.34):
 - `gpio_*` API and `RM_*` keycodes;
@@ -172,7 +175,9 @@ Changes to the vendor code for current QMK (0.34):
 - `usb_device_state_set_protocol()` instead of `keyboard_protocol`;
 - raw HID over wireless through `host_driver_t.send_raw_hid` instead of the vendor's
   `__LINE__` macro hack;
-- dongle names sent as ASCII to modules older than v48. Before this, they showed up as `H` / `R`.
+- dongle names sent as ASCII to modules older than v48. Before this, they showed up as `H` / `R`;
+- when going back to USB, the USB stack restarts with the D+ pull-up off, then connects. Before,
+  the host's first enumeration timed out (~5 s) or the keyboard stayed dead until replugged.
 
 Added on top: VIA bootloader jump (`0x0B`), the VIA battery value, and the optional native
 USB HID battery.
@@ -180,7 +185,6 @@ USB HID battery.
 ## Known limitations / TODO
 
 - Only tested on one **ISO** unit. ANSI is untested: it needs its own `LAYOUT`, keymap and LED map.
-- The indicator LED roles of C5 / A8 / B0 are inferred from the stock init code.
 - The RGB "record" feature (per-key colours, from the R75 Pro code) is kept but barely tested.
 - The new dongle name is sent when you pair the dongle again (Fn+P held).
 
