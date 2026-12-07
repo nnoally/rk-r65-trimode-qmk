@@ -240,6 +240,16 @@ void lpwr_exti_init_hook(void) {
 #endif
     }
 
+#ifdef HS_ENCODERS_PAD_A
+    /* Wake on knob turn. Only phase A: B7's EXTI line 7 is taken by the cable detect (A7). The common (B8) stays
+       low through sleep, so a turn pulls A low. */
+    if (!lower_sleep) {
+        gpio_set_pin_input_high(HS_ENCODERS_PAD_A);
+        waitInputPinDelay();
+        palEnableLineEvent(HS_ENCODERS_PAD_A, PAL_EVENT_MODE_BOTH_EDGES);
+    }
+#endif
+
     gpio_set_pin_input(HS_BAT_CABLE_PIN);
     waitInputPinDelay();
     palEnableLineEvent(HS_BAT_CABLE_PIN, PAL_EVENT_MODE_RISING_EDGE);

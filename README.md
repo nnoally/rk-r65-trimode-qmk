@@ -102,6 +102,21 @@ Flashing works over the USB cable only, not through the dongle.
 The default keymap (Win/Mac layers and their Fn layers) is the stock one, recovered from the
 stock firmware. Keymaps can be edited with VIA, also through the dongle.
 
+### Sleep on battery
+
+In 2.4G/BT with the cable unplugged, after no key press or knob turn:
+
+| Idle | What happens | Wake |
+|---|---|---|
+| 1 min | backlight dims to 1/4 | instant, any key/knob |
+| 3 min | backlight off, LED power cut | instant, any key/knob |
+| 10 min | deep sleep (MCU stop) | any key, **knob turn**, mode switch or cable; the mode key blinks until reconnected |
+
+Over USB, or while charging, the keyboard never dims or sleeps on its own (it follows the PC's
+USB suspend). Timings are `HS_IDLE_DIM_TIMEOUT`, `HS_IDLE_OFF_TIMEOUT` and `LPWR_TIMEOUT` in
+`config.h` (0 disables a stage). Knob wake watches phase A (B6) only, as B7 shares EXTI line 7 with
+the cable detect (A7), so it can take one or two detents.
+
 ### VIA
 
 This keyboard is not in VIA's keyboard list, so [usevia.app](https://usevia.app) shows

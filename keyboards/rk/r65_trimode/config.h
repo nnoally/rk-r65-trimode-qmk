@@ -50,6 +50,14 @@
 
 #define HS_DEBOUNCE
 #define USB_POWER_DOWN_DELAY 7000
+
+/* Idle on battery (2.4G/BT, cable unplugged): dim the backlight, then cut LED power, then deep sleep.
+ * Any key or knob turn restores everything. 0 disables a stage. */
+#define HS_IDLE_DIM_TIMEOUT                 (60 * 1000)
+#define HS_IDLE_OFF_TIMEOUT                 (3 * 60 * 1000)
+#define HS_IDLE_DIM_DIVISOR                 4
+#define LPWR_TIMEOUT                        (10 * 60 * 1000) // deep sleep (MCU stop)
+#define RGB_MATRIX_SLEEP                    // lets rgb_matrix_set_suspend_state() blank the matrix
 // #define GPIO_UART_ENABLE
 
 /* Status Indicator Lamp */

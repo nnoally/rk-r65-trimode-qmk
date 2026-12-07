@@ -715,7 +715,11 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     return true;
 }
 
+static void hs_idle_restore(void);
+
 bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
+
+    hs_idle_restore(); // before any keycode can read or save the RGB config
 
     if (process_record_user(keycode, record) != true) {
         return false;
@@ -1276,11 +1280,59 @@ static void hs_usb_battery_task(void) {
 }
 #endif
 
+/* Idle stages on battery: see HS_IDLE_* in config.h. Only the volatile (noeeprom) brightness is touched,
+ * and it is put back before any keycode runs, so a dimmed value never reaches EEPROM. */
+typedef enum { HS_IDLE_ACTIVE = 0, HS_IDLE_DIM, HS_IDLE_OFF } hs_idle_state_t;
+static hs_idle_state_t hs_idle_state = HS_IDLE_ACTIVE;
+static uint8_t         hs_idle_val;
+
+static void hs_idle_set_led_power(bool on) {
+#ifdef LED_POWER_EN_PIN
+    gpio_write_pin(LED_POWER_EN_PIN, on);
+#endif
+#ifdef HS_LED_BOOSTING_PIN
+    gpio_write_pin(HS_LED_BOOSTING_PIN, on);
+#endif
+}
+
+static void hs_idle_restore(void) {
+    if (hs_idle_state == HS_IDLE_ACTIVE) return;
+    if (hs_idle_state == HS_IDLE_OFF) {
+        hs_idle_set_led_power(true);
+        rgb_matrix_set_suspend_state(false);
+    }
+    rgb_matrix_sethsv_noeeprom(rgb_matrix_get_hue(), rgb_matrix_get_sat(), hs_idle_val);
+    hs_idle_state = HS_IDLE_ACTIVE;
+}
+
+static void hs_idle_task(void) {
+    if (lpwr_get_state() != LPWR_NORMAL) return; // deep sleep in progress: lowpower.c owns the LEDs
+
+    bool on_battery = wireless_get_current_devs() != DEVS_USB && !charging_state;
+    uint32_t idle   = last_input_activity_elapsed();
+
+    if (!on_battery || idle < HS_IDLE_DIM_TIMEOUT || HS_IDLE_DIM_TIMEOUT == 0) {
+        hs_idle_restore();
+        return;
+    }
+    if (hs_idle_state == HS_IDLE_ACTIVE) {
+        hs_idle_val = rgb_matrix_get_val();
+        rgb_matrix_sethsv_noeeprom(rgb_matrix_get_hue(), rgb_matrix_get_sat(), hs_idle_val / HS_IDLE_DIM_DIVISOR);
+        hs_idle_state = HS_IDLE_DIM;
+    }
+    if (hs_idle_state == HS_IDLE_DIM && HS_IDLE_OFF_TIMEOUT && idle >= HS_IDLE_OFF_TIMEOUT) {
+        rgb_matrix_set_suspend_state(true); // renders and flushes black once
+        hs_idle_set_led_power(false);
+        hs_idle_state = HS_IDLE_OFF;
+    }
+}
+
 void housekeeping_task_user(void) { // loop
     uint8_t hs_now_mode;
     static uint32_t hs_current_time;
     
     charging_state = gpio_read_pin(HS_BAT_CABLE_PIN);
+    hs_idle_task();
 #ifdef HID_BATTERY_ENABLE
     hs_usb_battery_task();
 #endif
