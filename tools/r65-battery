@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Battery level of the Royal Kludge R65 tri-mode (custom QMK firmware).
+
+Works over USB and through the 2.4 GHz dongle: asks the keyboard through its
+VIA raw HID interface (usage page 0xFF60) with the custom value id 0x05
+(id_battery_level in keyboards/rk/r65_trimode/wls/wls.h).
+Over Bluetooth, use upower instead: the radio module exposes the standard
+Battery Service.
+
+Usage: r65-battery [--json]   (--json prints a waybar-style object)
+Exit code 1 if the keyboard is not found or does not answer.
+"""
+import glob
+import json
+import os
+import select
+import sys
+
+VID, PID = 0x342D, 0xE47F
+VIA_GET_VALUE, CHANNEL, ID_BATTERY = 0x08, 0x00, 0x05
+
+
+def find_via_hidraw():
+    for node in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
+        try:
+            uevent = open(f"{node}/device/uevent").read()
+            desc = open(f"{node}/device/report_descriptor", "rb").read()
+        except OSError:
+            continue
+        if f"{VID:04X}:{PID:04X}" in uevent.upper() and desc.startswith(b"\x06\x60\xff\x09\x61"):
+            yield "/dev/" + os.path.basename(node)
+
+
+def query(dev):
+    fd = os.open(dev, os.O_RDWR)
+    try:
+        req = bytes([VIA_GET_VALUE, CHANNEL, ID_BATTERY])
+        os.write(fd, b"\x00" + req + bytes(32 - len(req)))
+        for _ in range(4):  # skip unrelated reports, if any
+            ready, _, _ = select.select([fd], [], [], 1.0)
+            if not ready:
+                return None
+            resp = os.read(fd, 32)
+            if resp[:3] == req:
+                return resp[3], bool(resp[4])
+    finally:
+        os.close(fd)
+    return None
+
+
+def main():
+    as_json = "--json" in sys.argv[1:]
+    for dev in find_via_hidraw():
+        try:
+            res = query(dev)
+        except OSError:
+            continue
+        if res is None:
+            continue
+        pct, charging = res
+        if as_json:
+            print(json.dumps({
+                "text": f"{pct}%",
+                "tooltip": f"R65: {pct}%" + (" (en charge)" if charging else ""),
+                "percentage": pct,
+                "class": "charging" if charging else ("low" if pct <= 15 else "normal"),
+            }))
+        else:
+            print(f"R65 : {pct} %" + (" (en charge)" if charging else ""))
+        return 0
+    print("R65 introuvable (ni USB ni dongle 2.4G)", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

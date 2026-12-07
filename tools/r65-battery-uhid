@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Expose the Royal Kludge R65 tri-mode battery to UPower/KDE when it is used
+through the 2.4 GHz dongle (or USB).
+
+The dongle's HID descriptors have no battery usage, so the OS can't see the
+level. This daemon reads it from the keyboard over VIA raw HID (custom value
+0x05, see keyboards/rk/r65_trimode/wls/wls.h in this repository) and mirrors
+it into a virtual HID device (/dev/uhid) that only
+declares a keyboard + Battery Strength. The kernel turns that into a
+power_supply, which UPower and the KDE battery applet show like any wireless
+keyboard battery.
+
+Over Bluetooth this is not needed: the radio module exposes the standard
+Battery Service. When the keyboard is not reachable through VIA, the last value
+is kept while the dongle/keyboard USB device is present (the keyboard sleeps
+after a few minutes), for at most STALE_AFTER seconds; then the virtual battery
+is removed so no stale value or duplicate (BT mode) is shown.
+
+Runs as root (needs /dev/uhid). Install: /usr/local/bin + r65-battery.service.
+"""
+import glob
+import os
+import select
+import struct
+import sys
+import time
+
+VID, PID = 0x342D, 0xE47F
+VIA_GET_VALUE, CHANNEL, ID_BATTERY = 0x08, 0x00, 0x05
+POLL_EVERY = 60          # seconds between VIA queries
+STALE_AFTER = 2 * 3600   # drop the virtual battery after this long without an answer
+
+UHID_DESTROY, UHID_CREATE2, UHID_INPUT2 = 1, 11, 12
+BUS_VIRTUAL = 0x06
+UHID_EVENT_SIZE = 4380
+# Standard boot keyboard (so udev tags it ID_INPUT_KEYBOARD and UPower calls it
+# a keyboard; no key is ever reported) + Generic Device Controls / Battery Strength.
+RDESC = bytes.fromhex(
+    "05010906a101"
+    "050719e029e71500250175019508810295017508810195067508150025650507190029658100"
+    "0506092015002564750895018102"
+    "c0"
+)
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def via_nodes():
+    """hidraw nodes of the keyboard's VIA interface (USB cable or 2.4G dongle)."""
+    for node in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
+        try:
+            uevent = open(f"{node}/device/uevent").read().upper()
+            desc = open(f"{node}/device/report_descriptor", "rb").read()
+        except OSError:
+            continue
+        # BUS 0003 = real USB device (our own virtual device is bus 0006)
+        if f"0003:0000{VID:04X}:0000{PID:04X}" in uevent and desc.startswith(b"\x06\x60\xff\x09\x61"):
+            yield "/dev/" + os.path.basename(node)
+
+
+def read_battery():
+    """Return (present, percent or None)."""
+    present = False
+    for dev in via_nodes():
+        present = True
+        try:
+            fd = os.open(dev, os.O_RDWR)
+        except OSError:
+            continue
+        try:
+            req = bytes([VIA_GET_VALUE, CHANNEL, ID_BATTERY])
+            os.write(fd, b"\x00" + req + bytes(32 - len(req)))
+            deadline = time.monotonic() + 1.5
+            while (left := deadline - time.monotonic()) > 0:
+                if not select.select([fd], [], [], left)[0]:
+                    break
+                resp = os.read(fd, 32)
+                if resp[:3] == req and 0 < resp[3] <= 100:
+                    return True, resp[3]
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+    return present, None
+
+
+class VirtualBattery:
+    def __init__(self):
+        self.fd = None
+
+    def set(self, pct):
+        if self.fd is None:
+            self.fd = os.open("/dev/uhid", os.O_RDWR | os.O_CLOEXEC)
+            ev = struct.pack("<I128s64s64sHHIIII", UHID_CREATE2, b"R65 Tri-mode", b"r65-battery-uhid",
+                             b"", len(RDESC), BUS_VIRTUAL, VID, PID, 1, 0)
+            os.write(self.fd, ev + RDESC.ljust(4096, b"\0"))
+            time.sleep(0.5)
+            log("virtual battery created")
+        data = bytes(8) + bytes([pct])
+        os.write(self.fd, struct.pack("<IH", UHID_INPUT2, len(data)) + data.ljust(4096, b"\0"))
+
+    def remove(self):
+        if self.fd is not None:
+            try:
+                os.write(self.fd, struct.pack("<I", UHID_DESTROY).ljust(UHID_EVENT_SIZE, b"\0"))
+            finally:
+                os.close(self.fd)
+                self.fd = None
+            log("virtual battery removed")
+
+
+def main():
+    vb = VirtualBattery()
+    last_ok = None
+    last_pct = None
+    try:
+        while True:
+            present, pct = read_battery()
+            now = time.monotonic()
+            if pct is not None:
+                if pct != last_pct:
+                    log(f"battery {pct}%")
+                last_ok, last_pct = now, pct
+                vb.set(pct)
+            elif present and last_ok is not None and now - last_ok < STALE_AFTER:
+                vb.set(last_pct)  # keyboard asleep: keep last known value
+            else:
+                vb.remove()
+                last_ok = last_pct = None
+            time.sleep(POLL_EVERY)
+    finally:
+        vb.remove()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
