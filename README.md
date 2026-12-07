@@ -110,7 +110,7 @@ In 2.4G/BT with the cable unplugged, after no key press or knob turn:
 |---|---|---|
 | 1 min | backlight dims to 1/4 | instant, any key/knob |
 | 3 min | backlight off, LED power cut | instant, any key/knob |
-| 10 min | deep sleep (MCU stop) | any key, **knob turn**, mode switch or cable; the mode key blinks until reconnected |
+| 10 min | deep sleep (MCU stop) | any key, **knob turn** or plugging the cable; the mode key blinks until reconnected |
 
 Over USB, or while charging, the keyboard never dims or sleeps on its own (it follows the PC's
 USB suspend). Timings are `HS_IDLE_DIM_TIMEOUT`, `HS_IDLE_OFF_TIMEOUT` and `LPWR_TIMEOUT` in
