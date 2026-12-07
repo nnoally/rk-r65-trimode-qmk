@@ -27,7 +27,7 @@ def find_via_hidraw():
             desc = open(f"{node}/device/report_descriptor", "rb").read()
         except OSError:
             continue
-        if f"{VID:04X}:{PID:04X}" in uevent.upper() and desc.startswith(b"\x06\x60\xff\x09\x61"):
+        if f"0000{VID:04X}:0000{PID:04X}" in uevent.upper() and desc.startswith(b"\x06\x60\xff\x09\x61"):
             yield "/dev/" + os.path.basename(node)
 
 
