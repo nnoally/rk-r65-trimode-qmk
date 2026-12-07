@@ -1230,11 +1230,54 @@ void hs_blink_rgb_matrix(uint8_t r, uint8_t g, uint8_t b) {
     }
 }
 
+#ifdef HID_BATTERY_ENABLE
+#    include "usb_util.h"
+/* Standard HID battery report over USB (needs patches/qmk-hid-battery.patch on QMK core).
+ * Linux turns it into a power_supply: UPower / KDE show the level and the charging state
+ * natively when the keyboard is on the cable. Over 2.4G the dongle has a fixed descriptor,
+ * see tools/r65-battery-uhid; over BLE the radio module exposes the Battery Service. */
+static void hs_usb_battery_task(void) {
+    static uint8_t  sent_level = 0xFF;
+    static bool     sent_chg, was_active, resent;
+    static uint32_t active_since, sent_at;
+
+    if (get_transport() != TRANSPORT_USB || !usb_connected_state() || !md_bat_valid()) {
+        was_active = false;
+        return;
+    }
+    if (!was_active) {
+        was_active   = true;
+        resent       = false;
+        active_since = timer_read32();
+        sent_level   = 0xFF;
+    }
+    uint8_t level = *md_getp_bat();
+    bool    chg   = charging_state && !bat_full_flag;
+    if (level > 100) level = 100;
+    // first report doubles as the GET_REPORT answer at probe time; send it again once
+    // the host is surely listening, then on change or at least every minute
+    if (!resent && sent_level != 0xFF && timer_elapsed32(active_since) > 1000) {
+        resent     = true;
+        sent_level = 0xFE;
+    }
+    if (level == sent_level && chg == sent_chg && timer_elapsed32(sent_at) < 60000) return;
+
+    report_battery_t report = {.report_id = REPORT_ID_BATTERY, .level = level, .charging = chg};
+    send_report(USB_ENDPOINT_IN_SHARED, &report, sizeof(report));
+    sent_level = level;
+    sent_chg   = chg;
+    sent_at    = timer_read32();
+}
+#endif
+
 void housekeeping_task_user(void) { // loop
     uint8_t hs_now_mode;
     static uint32_t hs_current_time;
     
     charging_state = gpio_read_pin(HS_BAT_CABLE_PIN);
+#ifdef HID_BATTERY_ENABLE
+    hs_usb_battery_task();
+#endif
 
     bat_full_flag = gpio_read_pin(BAT_FULL_PIN);
 

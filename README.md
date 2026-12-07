@@ -51,6 +51,13 @@ qmk setup                                  # upstream QMK, tested with 0.34.8
 qmk compile -kb rk/r65_trimode -km default
 ```
 
+Optional, **native battery over the USB cable**: `./install.sh --hid-battery ~/qmk_firmware`
+also applies `patches/qmk-hid-battery.patch` to QMK core (48 lines; it adds an optional
+`HID_BATTERY_ENABLE` feature). The keyboard enables it automatically when the patch is there,
+and still builds on unpatched QMK without it. Undo it with
+`git -C ~/qmk_firmware apply -R patches/qmk-hid-battery.patch` (or before `git pull` if it
+conflicts).
+
 ## Flash
 
 You need [wb32-dfu-updater](https://github.com/WestberryTech/wb32-dfu-updater)
@@ -97,15 +104,28 @@ stock firmware. Keymaps can be edited with VIA, also through the dongle.
 
 ## Battery level on the PC
 
+| Mode | How the OS sees the battery |
+|---|---|
+| Bluetooth | native: BLE Battery Service of the radio module |
+| USB cable | native with the HID battery patch (Linux; level + charging), else via the daemon |
+| 2.4G dongle | via the `r65-battery-uhid` daemon (the dongle can't declare a battery) |
+
 - **Bluetooth**: the radio module exposes the standard BLE Battery Service. UPower and
   desktops show it natively, so you need nothing here.
+- **USB cable, with the patch**: the firmware declares a standard HID battery on its shared
+  endpoint (Generic Device Controls / Battery Strength 0–100 %, Battery System / Charging bit,
+  same report as [qmk-armed](https://github.com/backflipinc/qmk-armed) for the IO Type 84 Pro).
+  The Linux kernel (`hid-input`) creates a `power_supply`, and UPower/KDE show it with no daemon.
+  The report is sent on connection (it also answers the kernel's GET_REPORT), on change and
+  every minute. Windows and macOS ignore this usage for keyboards.
 - **2.4G dongle**: the dongle declares no HID battery, so the OS can't see the level.
   This firmware adds a VIA custom value (`id_custom_get_value`, channel 0, value id `0x05`)
   that returns `[percent, charging]`. It works over USB and through the dongle.
   - `tools/r65-battery` prints it (`--json` gives a waybar-style object). It needs no root
     with the QMK udev rules.
   - `tools/r65-battery-uhid` mirrors it into a virtual HID battery (`/dev/uhid`), so UPower
-    and the KDE battery applet show "R65 Tri-mode" like any wireless keyboard. It keeps the
+    and the KDE battery applet show "R65 Tri-mode" like any wireless keyboard. When the
+    keyboard already reports its battery natively (cable + patch), the daemon steps aside. It keeps the
     last value while the keyboard sleeps, and removes the battery when the dongle is unplugged
     (or after 2 h without an answer). It runs as root, sandboxed by the unit. To install it:
     ```sh
@@ -142,7 +162,8 @@ Changes to the vendor code for current QMK (0.34):
   `__LINE__` macro hack;
 - dongle names sent as ASCII to modules older than v48. Before this, they showed up as `H` / `R`.
 
-Added on top: VIA bootloader jump (`0x0B`) and the VIA battery value.
+Added on top: VIA bootloader jump (`0x0B`), the VIA battery value, and the optional native
+USB HID battery.
 
 ## Known limitations / TODO
 

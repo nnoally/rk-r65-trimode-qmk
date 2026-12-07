@@ -69,6 +69,12 @@ static uint8_t md_pkt_payload[MD_SEND_PKT_PAYLOAD_MAX] = {0};
 static uint8_t md_rev_payload[MD_SEND_PKT_PAYLOAD_MAX] = {0};
 static uint8_t md_raw_payload[MD_RAW_SIZE]             = {0};
 
+static bool md_bat_valid_flag = false; // set once the module has reported a level
+
+bool md_bat_valid(void) {
+    return md_bat_valid_flag;
+}
+
 static md_info_t md_info = {
     .bat       = 100,
     .indicator = 0,
@@ -219,6 +225,7 @@ static void md_receive_msg_task(void) {
                 } break;
                 case MD_REV_CMD_BATVOL: {
                     md_info.bat = md_rev_payload[1];
+                    md_bat_valid_flag = true;
                 } break;
                 case MD_REV_CMD_MD_FW_VERSION: {
                     md_info.version = md_rev_payload[1];

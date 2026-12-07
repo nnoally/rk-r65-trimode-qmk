@@ -11,7 +11,9 @@ power_supply, which UPower and the KDE battery applet show like any wireless
 keyboard battery.
 
 Over Bluetooth this is not needed: the radio module exposes the standard
-Battery Service. When the keyboard is not reachable through VIA, the last value
+Battery Service. On the USB cable it is not needed either when the firmware was
+built with the HID battery patch (patches/qmk-hid-battery.patch): the keyboard
+then declares its own battery, and this daemon steps aside to avoid a duplicate. When the keyboard is not reachable through VIA, the last value
 is kept while the dongle/keyboard USB device is present (the keyboard sleeps
 after a few minutes), for at most STALE_AFTER seconds; then the virtual battery
 is removed so no stale value or duplicate (BT mode) is shown.
@@ -57,7 +59,22 @@ def via_nodes():
             continue
         # BUS 0003 = real USB device (our own virtual device is bus 0006)
         if f"0003:0000{VID:04X}:0000{PID:04X}" in uevent and desc.startswith(b"\x06\x60\xff\x09\x61"):
+            if has_native_battery(node):
+                continue  # firmware reports its battery itself (USB cable + HID battery patch)
             yield "/dev/" + os.path.basename(node)
+
+
+def has_native_battery(node):
+    """True if the USB device behind this hidraw already declares a HID battery
+    (Generic Device Controls / Battery Strength) on any of its interfaces."""
+    usb_dev = os.path.dirname(os.path.dirname(os.path.realpath(f"{node}/device")))
+    for path in glob.glob(f"{usb_dev}/*/0003:*/report_descriptor"):
+        try:
+            if b"\x05\x06\x09\x20" in open(path, "rb").read():
+                return True
+        except OSError:
+            pass
+    return False
 
 
 def read_battery():

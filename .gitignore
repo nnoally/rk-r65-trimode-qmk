@@ -1,0 +1,5 @@
+*.bin
+.build/
+*.hex
+*.pyc
+__pycache__/

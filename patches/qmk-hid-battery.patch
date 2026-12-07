@@ -1,0 +1,95 @@
+diff --git a/builddefs/common_features.mk b/builddefs/common_features.mk
+index b15d95654b..de7c26a0ab 100644
+--- a/builddefs/common_features.mk
++++ b/builddefs/common_features.mk
+@@ -652,6 +652,10 @@ ifeq ($(strip $(VIA_ENABLE)), yes)
+     endif
+ endif
+ 
++ifeq ($(strip $(HID_BATTERY_ENABLE)), yes)
++    OPT_DEFS += -DHID_BATTERY_ENABLE
++endif
++
+ ifeq ($(strip $(RAW_ENABLE)), yes)
+     OPT_DEFS += -DRAW_ENABLE
+     SRC += raw_hid.c
+diff --git a/tmk_core/protocol/chibios/usb_endpoints.c b/tmk_core/protocol/chibios/usb_endpoints.c
+index 5887267336..e5107ddf48 100644
+--- a/tmk_core/protocol/chibios/usb_endpoints.c
++++ b/tmk_core/protocol/chibios/usb_endpoints.c
+@@ -42,6 +42,10 @@ usb_endpoint_in_t usb_endpoints_in[USB_ENDPOINT_IN_COUNT] = {
+ #endif
+ #if defined(DIGITIZER_SHARED_EP)
+         QMK_USB_REPORT_STROAGE_ENTRY(REPORT_ID_DIGITIZER, sizeof(report_digitizer_t)),
++#endif
++#if defined(HID_BATTERY_ENABLE)
++        // kept so GET_REPORT works: the Linux kernel reads the level when the device is probed
++        QMK_USB_REPORT_STROAGE_ENTRY(REPORT_ID_BATTERY, sizeof(report_battery_t)),
+ #endif
+         )
+     ),
+diff --git a/tmk_core/protocol/report.h b/tmk_core/protocol/report.h
+index 805f8a9174..72758362c3 100644
+--- a/tmk_core/protocol/report.h
++++ b/tmk_core/protocol/report.h
+@@ -39,9 +39,22 @@ enum hid_report_ids {
+     REPORT_ID_NKRO,
+     REPORT_ID_JOYSTICK,
+     REPORT_ID_DIGITIZER,
++#ifdef HID_BATTERY_ENABLE
++    REPORT_ID_BATTERY,
++    REPORT_ID_COUNT = REPORT_ID_BATTERY
++#else
+     REPORT_ID_COUNT = REPORT_ID_DIGITIZER
++#endif
+ };
+ 
++#ifdef HID_BATTERY_ENABLE
++typedef struct {
++    uint8_t report_id;
++    uint8_t level;    // 0..100 %
++    uint8_t charging; // bit 0
++} PACKED report_battery_t;
++#endif
++
+ #define IS_VALID_REPORT_ID(id) ((id) >= REPORT_ID_ALL && (id) <= REPORT_ID_COUNT)
+ 
+ // Plover HID has its own dedicated interface rather than the shared endpoint, so its report ID
+diff --git a/tmk_core/protocol/usb_descriptor.c b/tmk_core/protocol/usb_descriptor.c
+index f83f3c6b66..9f90e97549 100644
+--- a/tmk_core/protocol/usb_descriptor.c
++++ b/tmk_core/protocol/usb_descriptor.c
+@@ -394,6 +394,33 @@ const USB_Descriptor_HIDReport_Datatype_t PROGMEM SharedReport[] = {
+     HID_RI_END_COLLECTION(0),
+ #endif
+ 
++#ifdef HID_BATTERY_ENABLE
++    // Battery level 0..100 % + charging flag, on the shared endpoint.
++    // Linux hid-input turns it into a power_supply (UPower, desktop battery applets).
++    HID_RI_USAGE_PAGE(8, 0x06),            // Generic Device Controls
++    HID_RI_USAGE(8, 0x20),                 // Battery Strength
++    HID_RI_COLLECTION(8, 0x01),            // Application
++        HID_RI_REPORT_ID(8, REPORT_ID_BATTERY),
++        HID_RI_USAGE_PAGE(8, 0x06),        // Generic Device Controls
++        HID_RI_USAGE(8, 0x20),             // Battery Strength
++        HID_RI_LOGICAL_MINIMUM(8, 0),
++        HID_RI_LOGICAL_MAXIMUM(8, 100),
++        HID_RI_REPORT_COUNT(8, 1),
++        HID_RI_REPORT_SIZE(8, 8),
++        HID_RI_INPUT(8, HID_IOF_DATA | HID_IOF_VARIABLE | HID_IOF_ABSOLUTE),
++        HID_RI_USAGE_PAGE(8, 0x85),        // Battery System
++        HID_RI_USAGE(8, 0x44),             // Charging
++        HID_RI_LOGICAL_MINIMUM(8, 0),
++        HID_RI_LOGICAL_MAXIMUM(8, 1),
++        HID_RI_REPORT_COUNT(8, 1),
++        HID_RI_REPORT_SIZE(8, 1),
++        HID_RI_INPUT(8, HID_IOF_DATA | HID_IOF_VARIABLE | HID_IOF_ABSOLUTE),
++        HID_RI_REPORT_COUNT(8, 1),
++        HID_RI_REPORT_SIZE(8, 7),
++        HID_RI_INPUT(8, HID_IOF_CONSTANT),
++    HID_RI_END_COLLECTION(0),
++#endif
++
+ #ifdef PROGRAMMABLE_BUTTON_ENABLE
+     HID_RI_USAGE_PAGE(8, 0x0C),            // Consumer
+     HID_RI_USAGE(8, 0x01),                 // Consumer Control
