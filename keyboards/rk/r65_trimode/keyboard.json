@@ -798,8 +798,10 @@
         "speed_steps": 51,
         "val_steps": 20,
         "default": {
-            "animation": "cycle_left_right",
-            "speed": 204,
+            "animation": "solid_reactive",
+            "hue": 140,
+            "sat": 160,
+            "speed": 128,
             "val": 60
         }
     },

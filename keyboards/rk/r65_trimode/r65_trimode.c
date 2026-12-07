@@ -232,21 +232,7 @@ bool rgb_matrix_blink_user(blink_rgb_t *blink_rgb) {
                 return false;
             }
 
-            if (blink_rgb->flip) {
-                if ((!charging_state) && (*md_getp_bat() <= BATTERY_CAPACITY_LOW)){
-                    if(blink_rgb->color.r){
-                        rgb_matrix_set_color(HS_MATRIX_BLINK_INDEX_BAT, 0xff, 0x00, 0x00);
-                    } 
-                }else{
-                    set_pin_status(LED_CHARING_PIN, blink_rgb->color.r ? LED_PIN_ON_STATE : !LED_PIN_ON_STATE);
-                }
-                
-                
-            } else {
-                set_pin_status(LED_CHARING_PIN, !LED_PIN_ON_STATE);
-                rgb_matrix_set_color(HS_MATRIX_BLINK_INDEX_BAT, 0x00, 0x00, 0x00);
-            }
-
+            // Low battery is shown by the charge LED only (hs_charge_led_task), not by blinking the Win key red.
             return false;
         } break;
 
@@ -672,10 +658,18 @@ bool process_record_wls(uint16_t keycode, keyrecord_t *record) {
 }
 #endif
 
+__attribute__((weak)) bool process_record_keymap(uint16_t keycode, keyrecord_t *record) {
+    return true;
+}
+
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 
     if (*md_getp_state() == MD_STATE_CONNECTED) {
         hs_rgb_blink_set_timer(timer_read32());
+    }
+
+    if (process_record_keymap(keycode, record) != true) { // keymap hook (process_record_user is taken here)
+        return false;
     }
 
     switch (keycode) {
@@ -1280,6 +1274,41 @@ static void hs_usb_battery_task(void) {
 }
 #endif
 
+/* Charge LED (B0), driven from the main loop so it works with the backlight off.
+ *  cable, charging : 2 s cycle, lit for a share equal to the battery level (a gauge filling up)
+ *  cable, full     : steady on
+ *  battery <= 15 % : short flash every 3 s (every 1 s at <= 5 %)
+ *  otherwise       : off
+ * The indicator blinks (ind_status, e.g. factory reset) keep control of it while they run. */
+#define HS_CHARGE_LED_PERIOD   2000
+#define HS_LOW_BAT_FLASH       80
+#define HS_LOW_BAT_PERIOD      3000
+#define HS_CRIT_BAT_PERIOD     1000
+#define HS_CRIT_BAT_LEVEL      5
+
+static void hs_charge_led_task(void) {
+    if (ind_status != ind_state_none) return;
+
+    uint8_t  pct = *md_getp_bat();
+    uint32_t now = timer_read32();
+    bool     on  = false;
+
+    if (charging_state) {
+        if (bat_full_flag || pct >= 100) {
+            on = true;
+        } else {
+            uint32_t lit = (uint32_t)HS_CHARGE_LED_PERIOD * pct / 100;
+            if (lit < 150) lit = 150;
+            if (lit > HS_CHARGE_LED_PERIOD - 250) lit = HS_CHARGE_LED_PERIOD - 250;
+            on = (now % HS_CHARGE_LED_PERIOD) < lit;
+        }
+    } else if (md_bat_valid() && pct <= BATTERY_CAPACITY_LOW) {
+        uint32_t period = pct <= HS_CRIT_BAT_LEVEL ? HS_CRIT_BAT_PERIOD : HS_LOW_BAT_PERIOD;
+        on = (now % period) < HS_LOW_BAT_FLASH;
+    }
+    set_pin_status(LED_CHARING_PIN, on ? LED_PIN_ON_STATE : !LED_PIN_ON_STATE);
+}
+
 /* Idle stages on battery: see HS_IDLE_* in config.h. Only the volatile (noeeprom) brightness is touched,
  * and it is put back before any keycode runs, so a dimmed value never reaches EEPROM. */
 typedef enum { HS_IDLE_ACTIVE = 0, HS_IDLE_DIM, HS_IDLE_OFF } hs_idle_state_t;
@@ -1332,7 +1361,9 @@ void housekeeping_task_user(void) { // loop
     static uint32_t hs_current_time;
     
     charging_state = gpio_read_pin(HS_BAT_CABLE_PIN);
+    bat_full_flag  = gpio_read_pin(BAT_FULL_PIN);
     hs_idle_task();
+    hs_charge_led_task();
 #ifdef HID_BATTERY_ENABLE
     hs_usb_battery_task();
 #endif
@@ -1399,7 +1430,38 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
 #endif
     
     rgb_matrix_blink_task(led_min, led_max);
-    
+
+    if (IS_LAYER_ON(_FL) || IS_LAYER_ON(_MFL)) { // Fn held: only keys with an Fn function stay lit
+        uint8_t fl   = IS_LAYER_ON(_MFL) ? _MFL : _FL;
+        uint8_t base = get_highest_layer(default_layer_state);
+        for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
+            for (uint8_t col = 0; col < MATRIX_COLS; col++) {
+                uint8_t i = g_led_config.matrix_co[row][col];
+                if (i == NO_LED) continue;
+                uint16_t kc = keymap_key_to_keycode(fl, (keypos_t){.row = row, .col = col});
+                bool     fn = IS_QK_MOMENTARY(keymap_key_to_keycode(base, (keypos_t){.row = row, .col = col}));
+                if ((kc == KC_TRNS || kc == KC_NO) && !fn) RGB_MATRIX_INDICATOR_SET_COLOR(i, 0, 0, 0);
+            }
+        }
+    }
+
+    bool caps = host_keyboard_led_state().caps_lock;
+#ifdef CAPS_WORD_ENABLE
+    caps = caps || is_caps_word_on();
+#endif
+    if (caps) { // Caps Lock / Caps Word: Caps Lock key lit white, at the current brightness
+        uint8_t i = g_led_config.matrix_co[2][0];
+        if (i != NO_LED) {
+            RGB w = hsv_to_rgb((HSV){0, 0, rgb_matrix_get_val()});
+            RGB_MATRIX_INDICATOR_SET_COLOR(i, w.r, w.g, w.b);
+        }
+    }
+
+    if (keymap_config.no_gui && !keymap_is_mac_system()) { // Win lock (Fn+Win): Win key dark while locked
+        uint8_t i = g_led_config.matrix_co[4][1];
+        if (i != NO_LED) RGB_MATRIX_INDICATOR_SET_COLOR(i, 0, 0, 0);
+    }
+
     query();
     return true;
 }
@@ -1469,7 +1531,8 @@ void hs_usb_charing_switch(void) {
          usb_connect_ok_flag = true;
     }else{
         if(usb_connect_ok_flag){
-            rgb_matrix_sethsv(start_hsv.h,start_hsv.s,start_hsv.v);
+            // restore only the brightness: hue/saturation may have been changed while plugged in
+            rgb_matrix_sethsv(rgb_matrix_get_hue(),rgb_matrix_get_sat(),start_hsv.v);
          }
         usb_connect_ok_flag = false;
     }

@@ -93,14 +93,43 @@ Flashing works over the USB cable only, not through the dongle.
 | Mode switch | USB / 2.4G / BT |
 | Fn+Q / W / E | BT device 1 / 2 / 3. **Hold 3 s** to pair (key blinks red / blue / green) |
 | Fn+P | 2.4G. **Hold 3 s** to pair the dongle (P blinks white, then stays white about 2 s on success) |
-| Fn+A / Fn+S | Windows / Mac layout |
 | Fn+Enter | show battery on keys 1..0 |
-| Fn+# / Fn+arrows | RGB effect / brightness and speed |
+| Fn+# / Fn+K / Fn+arrows | RGB effect / colour / brightness (up, down) and speed (left, right) |
+| Fn+B | toggle NKRO |
+| Fn+Left Win | Win key lock (Win key goes dark, middle indicator LED on) |
 | Fn+Space (hold) | factory reset (EEPROM) |
-| Knob | volume, press = mute |
+| Shift, Shift (double tap) | Caps Word: next word in capitals (Caps Lock key lit white) |
+| Knob | volume |
+| Ctrl / Shift / Meta / Fn + knob | screen brightness / horizontal scroll / KDE virtual desktop / backlight |
+| Knob press | 1 click mute, 2 next track, 3 previous track, hold play/pause |
 
-The default keymap (Win/Mac layers and their Fn layers) is the stock one, recovered from the
-stock firmware. Keymaps can be edited with VIA, also through the dongle.
+Key names are for the US legends; on an AZERTY host, Fn+# is the `*` key left of Enter and Fn+K
+the `;` key. Holding Fn leaves only the keys that have an Fn function lit. Caps Lock (and Caps
+Word) light the Caps Lock key white.
+
+The keymap is the stock one, recovered from the stock firmware, with these changes: the Mac layout
+switch (Fn+S) is removed (a saved Mac default layer is reset to Windows at boot) and the knob
+press is a tap dance. Caps Word is tuned for a French AZERTY host layout (`caps_word_press_user`
+in `keymap.c`). Keymaps can be edited with VIA, also through the dongle. VIA keeps its stored
+keymap across flashes made the same day (its EEPROM magic is the build date), so a new default
+keymap only shows up after a factory reset or a flash built on another day.
+
+The default lighting is "Solid reactive" in light blue (pressed keys shift to violet and fade
+back). With the cable plugged in, brightness goes to maximum; unplugging restores your brightness
+(and keeps any colour you picked meanwhile).
+
+### Charge LED
+
+The small LED between Fn and Left, driven even when the backlight is off:
+
+| State | LED |
+|---|---|
+| charging | 2 s cycle, lit for a share equal to the battery level (a gauge filling up) |
+| cable in, full | steady on |
+| on battery, <= 15 % | short flash every 3 s (every 1 s at <= 5 %) |
+| otherwise | off |
+
+The stock red blink of the Win key on low battery is removed.
 
 ### Sleep on battery
 

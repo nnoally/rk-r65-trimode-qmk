@@ -13,11 +13,81 @@ enum layers {
     _DEFA,
 };
 
+// Knob press: 1 click = mute, 2 = next track, 3 = previous track, hold = play/pause.
+enum { TD_KNOB };
+
+static void knob_finished(tap_dance_state_t *state, void *user_data) {
+    uint16_t kc = KC_NO;
+    if (state->count == 1) {
+        kc = state->pressed ? KC_MPLY : KC_MUTE;
+    } else if (state->count == 2) {
+        kc = KC_MNXT;
+    } else if (state->count >= 3) {
+        kc = KC_MPRV;
+    }
+    if (kc != KC_NO) tap_code_delay(kc, 10);
+}
+
+tap_dance_action_t tap_dance_actions[] = {
+    [TD_KNOB] = ACTION_TAP_DANCE_FN_ADVANCED(NULL, knob_finished, NULL),
+};
+
+// Caps Word for a French AZERTY host layout (QMK's default assumes US QWERTY).
+// Letters are shifted: KC_A..KC_Z except KC_M (',' on AZERTY), plus KC_SCLN ('m').
+// Kept unshifted: the digit row (é è _ ç à … would turn into digits), backspace, delete.
+bool caps_word_press_user(uint16_t keycode) {
+    switch (keycode) {
+        case KC_A ... KC_L:
+        case KC_N ... KC_Z:
+        case KC_SCLN:
+            add_weak_mods(MOD_BIT(KC_LSFT));
+            return true;
+        case KC_1 ... KC_0:
+        case KC_BSPC:
+        case KC_DEL:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// Knob on the base layer, by held modifier:
+//   none: volume (encoder map) | Ctrl: screen brightness | Shift: horizontal scroll
+//   Meta: previous/next virtual desktop (KDE Meta+Ctrl+Left/Right)
+bool process_record_keymap(uint16_t keycode, keyrecord_t *record) { // called by r65_trimode.c
+    if (IS_ENCODEREVENT(record->event) && record->event.pressed && (keycode == KC_VOLU || keycode == KC_VOLD)) {
+        bool    cw   = keycode == KC_VOLU;
+        uint8_t mods = get_mods();
+        if (mods & MOD_MASK_CTRL) {
+            del_mods(MOD_MASK_CTRL);
+            tap_code_delay(cw ? KC_BRIU : KC_BRID, 10);
+            set_mods(mods);
+            return false;
+        }
+        if (mods & MOD_MASK_SHIFT) {
+            del_mods(MOD_MASK_SHIFT);
+            tap_code_delay(cw ? MS_WHLR : MS_WHLL, 10);
+            set_mods(mods);
+            return false;
+        }
+        if (mods & MOD_MASK_GUI) {
+            tap_code16_delay(cw ? C(KC_RGHT) : C(KC_LEFT), 10);
+            return false;
+        }
+    }
+    return true;
+}
+
+// Mac layout disabled (Fn+S removed): if an older firmware left Mac as the saved default layer, go back to Windows.
+void keyboard_post_init_user(void) {
+    if (get_highest_layer(default_layer_state) == _MBL) set_single_persistent_default_layer(_BL);
+}
+
 // Layers 0-3 recovered from the stock firmware (rk839uk_3m_via_v14), ISO layout.
 // clang-format off
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [_BL] = LAYOUT( /* win base */
-        KC_ESC,    KC_1,      KC_2,      KC_3,      KC_4,      KC_5,      KC_6,      KC_7,      KC_8,      KC_9,      KC_0,      KC_MINS,   KC_EQL,    KC_BSPC,   KC_MUTE,   
+        KC_ESC,    KC_1,      KC_2,      KC_3,      KC_4,      KC_5,      KC_6,      KC_7,      KC_8,      KC_9,      KC_0,      KC_MINS,   KC_EQL,    KC_BSPC,   TD(TD_KNOB),   
         KC_TAB,    KC_Q,      KC_W,      KC_E,      KC_R,      KC_T,      KC_Y,      KC_U,      KC_I,      KC_O,      KC_P,      KC_LBRC,   KC_RBRC,   KC_ENT,    KC_DEL,    
         KC_CAPS,   KC_A,      KC_S,      KC_D,      KC_F,      KC_G,      KC_H,      KC_J,      KC_K,      KC_L,      KC_SCLN,   KC_QUOT,   KC_BSLS,   KC_PGUP,   
         KC_LSFT,   KC_NUBS,   KC_Z,      KC_X,      KC_C,      KC_V,      KC_B,      KC_N,      KC_M,      KC_COMM,   KC_DOT,    KC_SLSH,   KC_RSFT,   KC_UP,     KC_PGDN,   
@@ -26,12 +96,12 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [_FL] = LAYOUT( /* win fn */
         KC_GRV,    KC_F1,     KC_F2,     KC_F3,     KC_F4,     KC_F5,     KC_F6,     KC_F7,     KC_F8,     KC_F9,     KC_F10,    KC_F11,    KC_F12,    _______,   _______,   
         _______,   KC_BT1,    KC_BT2,    KC_BT3,    _______,   _______,   _______,   _______,   _______,   MO(_DEFA), KC_2G4,    KC_HOME,   KC_SCRL,   HS_BATQ,   KC_INS,    
-        _______,   XXXXXXX,   TO(_MBL),  _______,   _______,   _______,   _______,   _______,   _______,   MO(_DEFA), _______,   KC_PSCR,   RM_NEXT,   KC_PAUS,   
+        _______,   XXXXXXX,   XXXXXXX,    _______,   _______,   _______,   _______,   _______,   _______,   MO(_DEFA), _______,   KC_PSCR,   RM_NEXT,   KC_PAUS,   
         _______,   _______,   _______,   _______,   _______,   _______,   NK_TOGG,   _______,   _______,   RM_HUEU,   _______,   _______,   MO(_DEFA), RM_VALU,   KC_END,    
         _______,   GU_TOGG,   _______,   EE_CLR,    _______,   _______,   RM_SPDD,   RM_VALD,   RM_SPDU
     ),
     [_MBL] = LAYOUT( /* mac base */
-        KC_ESC,    KC_1,      KC_2,      KC_3,      KC_4,      KC_5,      KC_6,      KC_7,      KC_8,      KC_9,      KC_0,      KC_MINS,   KC_EQL,    KC_BSPC,   KC_MUTE,   
+        KC_ESC,    KC_1,      KC_2,      KC_3,      KC_4,      KC_5,      KC_6,      KC_7,      KC_8,      KC_9,      KC_0,      KC_MINS,   KC_EQL,    KC_BSPC,   TD(TD_KNOB),   
         KC_TAB,    KC_Q,      KC_W,      KC_E,      KC_R,      KC_T,      KC_Y,      KC_U,      KC_I,      KC_O,      KC_P,      KC_LBRC,   KC_RBRC,   KC_ENT,    KC_DEL,    
         KC_CAPS,   KC_A,      KC_S,      KC_D,      KC_F,      KC_G,      KC_H,      KC_J,      KC_K,      KC_L,      KC_SCLN,   KC_QUOT,   KC_BSLS,   KC_PGUP,   
         KC_LSFT,   KC_NUBS,   KC_Z,      KC_X,      KC_C,      KC_V,      KC_B,      KC_N,      KC_M,      KC_COMM,   KC_DOT,    KC_SLSH,   KC_RSFT,   KC_UP,     KC_PGDN,   
@@ -66,7 +136,7 @@ const uint16_t PROGMEM rgbrec_default_effects[RGBREC_CHANNEL_NUM][MATRIX_ROWS][M
 #ifdef ENCODER_MAP_ENABLE
 const uint16_t PROGMEM encoder_map[][NUM_ENCODERS][NUM_DIRECTIONS] = {
     [_BL]   = {ENCODER_CCW_CW(KC_VOLD, KC_VOLU)},
-    [_FL]   = {ENCODER_CCW_CW(_______, _______)},
+    [_FL]   = {ENCODER_CCW_CW(RM_VALD, RM_VALU)}, // Fn + knob: backlight brightness
     [_MBL]  = {ENCODER_CCW_CW(KC_VOLD, KC_VOLU)},
     [_MFL]  = {ENCODER_CCW_CW(_______, _______)},
     [_DEFA] = {ENCODER_CCW_CW(_______, _______)},
