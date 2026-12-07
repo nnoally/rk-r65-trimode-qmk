@@ -102,6 +102,18 @@ Flashing works over the USB cable only, not through the dongle.
 The default keymap (Win/Mac layers and their Fn layers) is the stock one, recovered from the
 stock firmware. Keymaps can be edited with VIA, also through the dongle.
 
+### VIA
+
+This keyboard is not in VIA's keyboard list, so [usevia.app](https://usevia.app) shows
+"not recognized" until you load its definition once:
+1. open usevia.app in a Chromium-based browser (WebHID); on Linux the QMK udev rules give access;
+2. Settings → enable **Show Design tab**;
+3. Design → **Load Draft Definition** → `via/r65_trimode.json`;
+4. Configure → authorize "R65 Tri-mode" (or "RK2.4G Dongle" in 2.4G).
+
+The definition has the ISO layout, the knob (rotation can be remapped), the RGB matrix
+lighting menu and the keyboard's own keycodes (BT1–3, 2.4G, USB, battery, …) under "Custom".
+
 ## Battery level on the PC
 
 | Mode | How the OS sees the battery |

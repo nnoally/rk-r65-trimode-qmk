@@ -1,0 +1,260 @@
+{
+  "name": "RK R65 Tri-mode (ISO)",
+  "vendorId": "0x342D",
+  "productId": "0xE47F",
+  "matrix": {
+    "rows": 5,
+    "cols": 16
+  },
+  "menus": [
+    "qmk_rgb_matrix"
+  ],
+  "keycodes": [
+    "qmk_lighting"
+  ],
+  "customKeycodes": [
+    {
+      "name": "Bluetooth 1 (hold: pair)",
+      "title": "Bluetooth 1 (hold: pair) (KC_BT1)",
+      "shortName": "BT1"
+    },
+    {
+      "name": "Bluetooth 2 (hold: pair)",
+      "title": "Bluetooth 2 (hold: pair) (KC_BT2)",
+      "shortName": "BT2"
+    },
+    {
+      "name": "Bluetooth 3 (hold: pair)",
+      "title": "Bluetooth 3 (hold: pair) (KC_BT3)",
+      "shortName": "BT3"
+    },
+    {
+      "name": "2.4G dongle (hold: pair)",
+      "title": "2.4G dongle (hold: pair) (KC_2G4)",
+      "shortName": "2.4G"
+    },
+    {
+      "name": "USB mode",
+      "title": "USB mode (KC_USB)",
+      "shortName": "USB"
+    },
+    {
+      "name": "Show battery on 1..0",
+      "title": "Show battery on 1..0 (HS_BATQ)",
+      "shortName": "Batt"
+    },
+    {
+      "name": "Debug toggle",
+      "title": "Debug toggle (DEB_TOG)",
+      "shortName": "DEB_TOG"
+    },
+    {
+      "name": "Test",
+      "title": "Test (KC_TEST)",
+      "shortName": "KC_TEST"
+    },
+    {
+      "name": "Desktop",
+      "title": "Desktop (HS_DESK)",
+      "shortName": "HS_DESK"
+    },
+    {
+      "name": "Freq",
+      "title": "Freq (HS_FREQ)",
+      "shortName": "HS_FREQ"
+    },
+    {
+      "name": "BT test",
+      "title": "BT test (BT_TEST)",
+      "shortName": "BT_TEST"
+    },
+    {
+      "name": "RGB record end",
+      "title": "RGB record end (RP_END)",
+      "shortName": "RP_END"
+    },
+    {
+      "name": "RGB record 0",
+      "title": "RGB record 0 (RP_P0)",
+      "shortName": "RP_P0"
+    },
+    {
+      "name": "RGB record 1",
+      "title": "RGB record 1 (RP_P1)",
+      "shortName": "RP_P1"
+    },
+    {
+      "name": "RGB record 2",
+      "title": "RGB record 2 (RP_P2)",
+      "shortName": "RP_P2"
+    },
+    {
+      "name": "RGB record toggle",
+      "title": "RGB record toggle (RL_TOG)",
+      "shortName": "RL_TOG"
+    },
+    {
+      "name": "F-row toggle",
+      "title": "F-row toggle (KC_FTOG)",
+      "shortName": "KC_FTOG"
+    },
+    {
+      "name": "Mute",
+      "title": "Mute (HS_MUTE)",
+      "shortName": "HS_MUTE"
+    },
+    {
+      "name": "Vol -",
+      "title": "Vol - (HS_VOLD)",
+      "shortName": "HS_VOLD"
+    },
+    {
+      "name": "Vol +",
+      "title": "Vol + (HS_VOLU)",
+      "shortName": "HS_VOLU"
+    },
+    {
+      "name": "HS_RWCK",
+      "title": "HS_RWCK (HS_RWCK)",
+      "shortName": "HS_RWCK"
+    },
+    {
+      "name": "HS_YYIN",
+      "title": "HS_YYIN (HS_YYIN)",
+      "shortName": "HS_YYIN"
+    },
+    {
+      "name": "Polling rate",
+      "title": "Polling rate (EX_RATE)",
+      "shortName": "EX_RATE"
+    }
+  ],
+  "layouts": {
+    "keymap": [
+      [
+        "0,0",
+        "0,1",
+        "0,2",
+        "0,3",
+        "0,4",
+        "0,5",
+        "0,6",
+        "0,7",
+        "0,8",
+        "0,9",
+        "0,10",
+        "0,11",
+        "0,12",
+        {
+          "w": 2
+        },
+        "0,13",
+        "0,15",
+        {
+          "x": 0.5
+        },
+        "0,0\n\n\n\n\n\n\n\n\ne",
+        "0,1\n\n\n\n\n\n\n\n\ne"
+      ],
+      [
+        {
+          "w": 1.5
+        },
+        "1,0",
+        "1,1",
+        "1,2",
+        "1,3",
+        "1,4",
+        "1,5",
+        "1,6",
+        "1,7",
+        "1,8",
+        "1,9",
+        "1,10",
+        "1,11",
+        "1,12",
+        {
+          "x": 0.25,
+          "w": 1.25,
+          "h": 2,
+          "w2": 1.5,
+          "h2": 1,
+          "x2": -0.25
+        },
+        "2,13",
+        "1,14"
+      ],
+      [
+        {
+          "w": 1.75
+        },
+        "2,0",
+        "2,1",
+        "2,2",
+        "2,3",
+        "2,4",
+        "2,5",
+        "2,6",
+        "2,7",
+        "2,8",
+        "2,9",
+        "2,10",
+        "2,11",
+        "2,12",
+        {
+          "x": 1.25
+        },
+        "2,14"
+      ],
+      [
+        {
+          "w": 1.25
+        },
+        "3,0",
+        "3,1",
+        "3,2",
+        "3,3",
+        "3,4",
+        "3,5",
+        "3,6",
+        "3,7",
+        "3,8",
+        "3,9",
+        "3,10",
+        "3,11",
+        {
+          "w": 1.75
+        },
+        "3,12",
+        "3,13",
+        "3,14"
+      ],
+      [
+        {
+          "w": 1.25
+        },
+        "4,0",
+        {
+          "w": 1.25
+        },
+        "4,1",
+        {
+          "w": 1.25
+        },
+        "4,2",
+        {
+          "w": 6.25
+        },
+        "4,5",
+        "4,9",
+        "4,10",
+        {
+          "x": 1
+        },
+        "4,11",
+        "4,13",
+        "4,14"
+      ]
+    ]
+  }
+}
